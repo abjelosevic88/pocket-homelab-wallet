@@ -37,7 +37,7 @@ Everything is under `/api/v1`, JSON in and out, with a session cookie, a persona
 | `POST /ai/read` | `{"text":"<booking email>"}` → a draft pass (not saved) |
 | `POST /mail/scan` | look for passes in Pocket Email now |
 
-Link tokens: `wallet:read` covers the reads above (not settings, export or the email look); `wallet:write` covers `POST /cards`, `PUT`/`DELETE /cards/{id}` of cards that app added, `POST /cards/{id}/balance` and `POST /import/pkpass`.
+Link tokens: `wallet:read` covers the reads above (not settings, export or the email look); `wallet:write` covers `POST /cards`, `PUT`/`DELETE /cards/{id}` of cards that app added, `POST /cards/{id}/balance` and `POST /import/pkpass`. `wallet:passes` opens only `GET /passes/offline`: the tickets and boarding passes of the next 30 days and the pinned passes that are not over, each with `code_svg` (the barcode as SVG), `ref`, `seat`, `gate` — for Pocket Hub to keep on a phone for when it is offline (`wallet:read` opens it too).
 
 Pocket Move can copy your cards, passes and IDs out (`move:export`: `GET /export.json`, `GET /export.csv`, `GET /pocket/portable`) and bring them in (`move:import`: `POST /import`, `POST /import/pkpass`), only ever your own.
 

@@ -55,6 +55,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/summary", s.handleSummary)
 			r.Get("/day/{date}", s.handleDay)
 			r.Get("/passes", s.handlePasses)
+			r.Get("/passes/offline", s.handleOfflinePasses)
 			r.Get("/expiring", s.handleExpiring)
 			r.Get("/search", s.handleSearch)
 			r.Get("/kinds", s.handleKinds)

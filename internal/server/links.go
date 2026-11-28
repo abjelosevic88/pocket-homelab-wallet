@@ -18,6 +18,7 @@ import (
 
 var linkOffers = []core.Offer{
 	{Scope: "wallet:read", Name: "See your wallet", Description: "Read your loyalty and gift cards, tickets, boarding passes and IDs: names, numbers, barcodes, dates, seats and when they run out — for your trips, your journal, your renewals, dashboards and Pocket AI."},
+	{Scope: "wallet:passes", Name: "Keep your passes on your phone", Description: "Read the tickets and boarding passes coming up in the next 30 days and the passes you pinned, with their barcodes, booking references and seats, so they open on your phone without a connection (Pocket Hub keeps them encrypted). Nothing else in your wallet; nothing is changed."},
 	{Scope: "wallet:write", Name: "Add cards and passes", Description: "Add a card, ticket or boarding pass (also from a .pkpass file) and spend from a gift card. It may change or remove only what that app added itself."},
 }
 
@@ -58,6 +59,8 @@ var linkRoutes = []linkRoute{
 	{"GET", regexp.MustCompile(`^/api/v1/auth/me$`), ""},
 	{"GET", regexp.MustCompile(`^/api/v1/(overview|summary|cards|passes|expiring|search|tags|kinds|day/\d{4}-\d{2}-\d{2})$`), "wallet:read"},
 	{"GET", regexp.MustCompile(`^/api/v1/cards/\d+(/code\.svg|/balance|/images/(front|back|logo))?$`), "wallet:read"},
+	{"GET", regexp.MustCompile(`^/api/v1/passes/offline$`), "wallet:passes"},
+	{"GET", regexp.MustCompile(`^/api/v1/passes/offline$`), "wallet:read"},
 	{"POST", regexp.MustCompile(`^/api/v1/(cards|import/pkpass)$`), "wallet:write"},
 	{"PUT DELETE", regexp.MustCompile(`^/api/v1/cards/\d+$`), "wallet:write"},
 	{"POST", regexp.MustCompile(`^/api/v1/cards/\d+/balance$`), "wallet:write"},

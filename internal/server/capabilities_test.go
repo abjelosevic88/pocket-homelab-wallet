@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -29,7 +30,7 @@ func newCapApp(t *testing.T) (*app, *fakeCapCore) {
 	t.Helper()
 	fc := &fakeCapCore{}
 	scopes := map[string]string{"search": core.ScopeSearch, "day": core.ScopeDay, "widget": core.ScopeWidget, "capture": core.ScopeCapture,
-		"read": "wallet:read", "write": "wallet:write"}
+		"read": "wallet:read", "write": "wallet:write", "passes": "wallet:passes"}
 	fc.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -422,5 +423,69 @@ func TestManifestCapabilities(t *testing.T) {
 	}
 	if offered[core.ScopeCapture] {
 		t.Error("pocket:capture is offered")
+	}
+}
+
+// The passes coming up go to a phone with what is needed to show them (the
+// barcode, the reference, the seat), only through wallet:passes (or
+// wallet:read): never through the widget, and nothing else opens with it.
+func TestOfflinePasses(t *testing.T) {
+	a, _ := newCapApp(t)
+	ids := a.seed(a.alice)
+	more := a.papers(a.alice)
+	today := store.Today()
+	far := a.ok(a.alice, "POST", "/api/v1/cards", map[string]any{"kind": "ticket", "name": "Far away", "starts_at": store.AddDays(today, 60)})
+	pin := a.ok(a.alice, "POST", "/api/v1/cards", map[string]any{"kind": "ticket", "name": "Season ticket", "pinned": true, "code_format": "code128", "code_value": "SEASON1"})
+	a.ok(a.alice, "POST", "/api/v1/cards", map[string]any{"kind": "ticket", "name": "Last week", "starts_at": store.AddDays(today, -7)})
+	code, _, body := a.raw("pcx_alice_passes", "GET", "/api/v1/passes/offline", "", nil)
+	if code != 200 {
+		t.Fatal(code, string(body))
+	}
+	var out struct {
+		Passes []map[string]any `json:"passes"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, p := range out.Passes {
+		names = append(names, p["name"].(string))
+	}
+	if strings.Join(names, ",") != "Flight to Vienna,Dubioza kolektiv,Season ticket" {
+		t.Fatalf("passes: %v", names)
+	}
+	fly := out.Passes[0]
+	if fly["id"] != more["flight"] || fly["ref"] != "KX9PQ2" || fly["seat"] != "12A" || fly["kind_label"] != "Boarding pass" || !strings.HasPrefix(fmt.Sprint(fly["code_svg"]), "<svg") || fly["url"] != "/cards/"+more["flight"] {
+		t.Fatalf("flight: %v", fly)
+	}
+	if out.Passes[2]["id"] != id(pin) || id(far) == "" {
+		t.Fatalf("pinned: %v", out.Passes[2])
+	}
+	// IDs, cards and their numbers never travel this way.
+	for _, s := range []string{"A4471029", "B7731", "4402", "7781"} {
+		if strings.Contains(string(body), s) {
+			t.Fatalf("offline passes give away %q", s)
+		}
+	}
+	for _, c := range []struct {
+		tok, path string
+		want      int
+	}{
+		{"pcx_alice_read", "/api/v1/passes/offline", 200},
+		{"pcx_alice_widget", "/api/v1/passes/offline", 403},
+		{"pcx_alice_search", "/api/v1/passes/offline", 403},
+		{"pcx_alice_passes", "/api/v1/passes", 403},
+		{"pcx_alice_passes", "/api/v1/cards", 403},
+		{"pcx_alice_passes", "/api/v1/cards/" + ids["passport"], 403},
+		{"pcx_alice_passes", "/api/v1/cards/" + more["flight"] + "/code.svg", 403},
+		{"pcx_alice_passes", "/api/v1/pocket/widget", 403},
+	} {
+		if code, m, _ := a.call(c.tok, "GET", c.path, nil); code != c.want {
+			t.Errorf("%s %s → %d, want %d (%v)", c.tok, c.path, code, c.want, m)
+		}
+	}
+	// Bob sees only his own (none).
+	if code, _, body := a.raw("pcx_bob_passes", "GET", "/api/v1/passes/offline", "", nil); code != 200 || strings.Contains(string(body), "Vienna") {
+		t.Fatal(code, string(body))
 	}
 }
